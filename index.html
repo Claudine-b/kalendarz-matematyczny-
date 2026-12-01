@@ -1,413 +1,388 @@
-<!doctype html>
-<html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CommonAgent Demo</title>
-    <script>
-      performance.mark("agent-hub-html-start");
-      const preventFileDropNavigation = (event) => {
-        const transfer = event.dataTransfer;
-        if (transfer && (
-          Array.from(transfer.types || []).includes("Files")
-          || Array.from(transfer.items || []).some((item) => item.kind === "file")
-          || transfer.files?.length > 0
-        )) {
-          event.preventDefault();
-        }
-      };
-      window.addEventListener("dragover", preventFileDropNavigation, true);
-      window.addEventListener("drop", preventFileDropNavigation, true);
-      const entryParams = new URLSearchParams(window.location.search);
-      if (entryParams.get("nativeShell") === "1") {
-        if (entryParams.get("customAgentModal")) {
-          document.documentElement.classList.add("agent-hub-modal-document");
-        } else {
-          document.documentElement.classList.add("native-shell-bootstrap");
-        }
-      }
-    </script>
-    <style>
-      html.agent-hub-modal-document,
-      html.agent-hub-modal-document body,
-      html.agent-hub-modal-document #root,
-      html.native-shell-bootstrap,
-      html.native-shell-bootstrap body,
-      html.native-shell-bootstrap #root {
-        width: 100%;
-        height: 100%;
-        margin: 0;
-        background: #1c1c1c;
-        color-scheme: dark;
-      }
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Matematyczny Kalendarz Adwentowy</title>
+<style>
+* { box-sizing: border-box; }
 
-      /*
-       * The Native bootstrap owns the complete first frame. React and the
-       * embedded Assets/Preview surfaces continue initializing underneath,
-       * but must not expose their individual connecting states before the
-       * exact Session is ready. completeAgentHubBootstrap removes the class
-       * only after all three surfaces have acknowledged readiness.
-       */
-      html.native-shell-bootstrap #root {
-        visibility: hidden;
-      }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#102e29,#174d3c,#102e29);
+    color: white;
+    min-height: 100vh;
+    padding: 20px;
+}
 
-      .agent-hub-bootstrap-status {
-        display: none;
-      }
+.container {
+    max-width: 850px;
+    margin: auto;
+    text-align: center;
+}
 
-      .agent-hub-performance-panel {
-        box-sizing: border-box;
-        display: none;
-        position: fixed;
-        /* Keep the diagnostics below the 48px Agent Hub chat header. */
-        inset-block-start: 60px;
-        inset-inline-start: 12px;
-        z-index: 2147483646;
-        width: min(420px, calc(100vw - 24px));
-        max-height: min(620px, calc(100vh - 72px));
-        flex-direction: column;
-        overflow: hidden;
-        padding: 10px 12px;
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 8px;
-        background: rgba(24, 24, 24, 0.88);
-        color: #b8b8b8;
-        font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        pointer-events: none;
-      }
+h1 { color: #ffe5a0; }
 
-      html.agent-hub-debug-enabled .agent-hub-performance-panel[data-state="visible"],
-      html.agent-hub-debug-enabled .agent-hub-performance-panel[data-state="complete"] {
-        display: flex;
-      }
+.subtitle { color: #d7eadf; }
 
-      html.agent-hub-debug-enabled .agent-hub-performance-panel[data-dismissed="true"] {
-        display: none;
-      }
+.progress-box {
+    background: #ffffff18;
+    padding: 18px;
+    border-radius: 15px;
+    margin: 25px 0;
+}
 
-      .agent-hub-performance-header {
-        display: flex;
-        flex: none;
-        gap: 6px;
-        align-items: center;
-      }
+.progress {
+    height: 14px;
+    background: #ffffff40;
+    border-radius: 20px;
+    overflow: hidden;
+    margin-top: 10px;
+}
 
-      .agent-hub-performance-summary,
-      .agent-hub-performance-steps li {
-        display: flex;
-        gap: 12px;
-        justify-content: space-between;
-      }
+.progress-bar {
+    height: 100%;
+    width: 0%;
+    background: #f5c65b;
+    transition: .3s;
+}
 
-      .agent-hub-performance-summary {
-        flex: 1;
-        min-width: 0;
-        align-items: center;
-        padding: 0;
-        border: 0;
-        background: transparent;
-        color: #e0e0e0;
-        cursor: pointer;
-        font: inherit;
-        font-weight: 600;
-        pointer-events: auto;
-        text-align: start;
-      }
+.calendar {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    gap: 12px;
+}
 
-      .agent-hub-performance-close {
-        display: grid;
-        flex: none;
-        width: 20px;
-        height: 20px;
-        padding: 0;
-        border: 0;
-        border-radius: 4px;
-        background: transparent;
-        color: #a0a0a0;
-        cursor: pointer;
-        font: 16px/1 ui-sans-serif, system-ui, sans-serif;
-        place-items: center;
-        pointer-events: auto;
-      }
+.day {
+    background: #f6e8c7;
+    color: #214437;
+    border: 3px solid #d5ad5c;
+    border-radius: 14px;
+    min-height: 85px;
+    font-size: 22px;
+    font-weight: bold;
+    cursor: pointer;
+}
 
-      .agent-hub-performance-close:hover {
-        background: rgba(255, 255, 255, 0.08);
-        color: #e0e0e0;
-      }
+.day small {
+    display: block;
+    font-size: 12px;
+    margin-top: 5px;
+}
 
-      .agent-hub-performance-summary-value {
-        display: flex;
-        flex: none;
-        gap: 8px;
-        align-items: center;
-        font-variant-numeric: tabular-nums;
-      }
+.day.locked {
+    background: #777;
+    color: #ddd;
+    border-color: #555;
+    cursor: not-allowed;
+}
 
-      .agent-hub-performance-toggle-icon {
-        width: 12px;
-        color: #a0a0a0;
-        text-align: center;
-      }
+.day.completed {
+    background: #b7e5b7;
+    border-color: #4a9d57;
+}
 
-      .agent-hub-performance-panel[data-collapsed="true"]
-        .agent-hub-performance-body {
-        display: none;
-      }
+.day.available:hover {
+    transform: scale(1.04);
+}
 
-      .agent-hub-performance-body {
-        min-height: 0;
-        overflow: auto;
-        overscroll-behavior: contain;
-        pointer-events: auto;
-        scrollbar-width: thin;
-        scrollbar-color: #555 transparent;
-      }
+.task {
+    display: none;
+    background: #fff8e9;
+    color: #203b30;
+    border-radius: 18px;
+    padding: 25px;
+    margin-top: 25px;
+    text-align: left;
+}
 
-      .agent-hub-performance-web-assets,
-      .agent-hub-performance-steps {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
-        margin: 6px 0 0;
-        padding: 6px 0 0;
-        border-block-start: 1px solid rgba(255, 255, 255, 0.08);
-        list-style: none;
-      }
+.task h2 {
+    color: #a33d32;
+}
 
-      .agent-hub-performance-steps li {
-        flex: none;
-      }
+.task input {
+    width: 100%;
+    padding: 13px;
+    margin: 15px 0;
+    border: 2px solid #d7b76c;
+    border-radius: 9px;
+    font-size: 17px;
+}
 
-      .agent-hub-performance-web-assets li {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
-        gap: 12px;
-        align-items: start;
-      }
+button {
+    cursor: pointer;
+}
 
-      .agent-hub-performance-web-assets li span {
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
+.check {
+    background: #236a4b;
+    color: white;
+    border: none;
+    padding: 13px 22px;
+    border-radius: 9px;
+    font-size: 16px;
+}
 
-      .agent-hub-performance-web-assets li span:last-child {
-        color: #d0d0d0;
-        text-align: end;
-        unicode-bidi: plaintext;
-        max-height: 3em;
-        overflow: hidden;
-        display: -webkit-box;
-        -webkit-box-orient: vertical;
-        -webkit-line-clamp: 2;
-      }
+.feedback {
+    margin-top: 15px;
+    font-weight: bold;
+}
 
-      .agent-hub-performance-steps li span:first-child {
-        min-width: 0;
-        overflow-wrap: anywhere;
-      }
+.exam {
+    margin-top: 35px;
+    padding: 20px;
+    border-radius: 15px;
+    background: #ffffff18;
+}
 
-      .agent-hub-performance-steps li span:last-child {
-        flex: none;
-        color: #d0d0d0;
-        font-variant-numeric: tabular-nums;
-      }
+@media(max-width:500px) {
+    .calendar { grid-template-columns: repeat(3,1fr); }
+    body { padding: 12px; }
+}
+</style>
+</head>
 
-      html.native-shell-bootstrap .agent-hub-bootstrap-status {
-        box-sizing: border-box;
-        display: flex;
-        position: fixed;
-        inset: 0;
-        z-index: 2147483647;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        padding-block-start: 28px;
-        width: 100%;
-        height: 100%;
-        background: #1c1c1c;
-        color: #8f8f8f;
-        font: 14px/20px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      }
+<body>
+<div class="container">
 
-      html.native-shell-bootstrap .agent-hub-bootstrap-copy {
-        position: relative;
-        margin-block-start: -40px;
-        width: min(420px, calc(100vw - 32px));
-        overflow-wrap: anywhere;
-        text-align: center;
-      }
+<h1>🎄 Matematyczny Kalendarz Adwentowy 🎄</h1>
+<p class="subtitle">24 dni matematycznych wyzwań dla klasy 7</p>
 
-      html.native-shell-bootstrap .agent-hub-bootstrap-artwork {
-        display: grid;
-        flex: none;
-        width: 200px;
-        height: 200px;
-        place-items: center;
-        background: url("/commonagent/agent-hub/loading-glow.png") center / contain no-repeat;
-      }
-
-      html.native-shell-bootstrap .agent-hub-bootstrap-animation {
-        width: 30px;
-        height: 30px;
-      }
-
-      html.native-shell-bootstrap .agent-hub-bootstrap-metrics,
-      html.native-shell-bootstrap .agent-hub-bootstrap-track {
-        position: absolute;
-        width: 1px;
-        height: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-      }
-
-      html.native-shell-bootstrap .agent-hub-bootstrap-status[data-state="error"]
-        .agent-hub-bootstrap-metrics,
-      html.native-shell-bootstrap .agent-hub-bootstrap-status[data-state="error"]
-        .agent-hub-bootstrap-artwork,
-      html.native-shell-bootstrap .agent-hub-bootstrap-status[data-state="error"]
-        .agent-hub-bootstrap-track {
-        display: none;
-      }
-
-      html.native-shell-bootstrap .agent-hub-bootstrap-status[data-state="error"]
-        .agent-hub-bootstrap-copy {
-        margin-block-start: 0;
-      }
-    </style>
-    <script type="module" crossorigin src="/commonagent/assets/index-CFTNQxAz.js"></script>
-    <link rel="modulepreload" crossorigin href="/commonagent/assets/renderApp-CB77zDXy.js">
-    <link rel="modulepreload" crossorigin href="/commonagent/assets/index-CFTNQxAz.js">
-    <link rel="modulepreload" crossorigin href="/commonagent/assets/previewDiagnostics-Dst1T3Cp.js">
-    <link rel="modulepreload" crossorigin href="/commonagent/assets/reportTrackingEvent-CUJ2TnMf.js">
-    <link rel="preload" as="style" crossorigin href="/commonagent/assets/previewDiagnostics-DNAeHNMe.css">
-    <link rel="modulepreload" crossorigin href="/commonagent/assets/native-shell--dwllnbh.js">
-    <link rel="preload" as="style" crossorigin href="/commonagent/assets/native-shell-CCFPvSxW.css">
-    <link rel="modulepreload" crossorigin href="/commonagent/assets/WorkspaceMainPane-BdAUwQ4t.js">
-    <link rel="preload" as="style" crossorigin href="/commonagent/assets/WorkspaceMainPane-BeJHk4xI.css">
-    <link rel="preload" as="style" crossorigin href="/commonagent/assets/renderApp-CaDY6Kix.css">
-  </head>
-  <body>
-    <div
-      class="agent-hub-bootstrap-status"
-      data-agent-hub-bootstrap-status
-    >
-        <div class="agent-hub-bootstrap-artwork" aria-hidden="true">
-          <img class="agent-hub-bootstrap-animation" src="/commonagent/agent-hub/loading.webp" width="30" height="30" alt="" />
-        </div>
-        <div class="agent-hub-bootstrap-copy">
-          <span
-            data-agent-hub-bootstrap-label
-            role="status"
-            aria-live="polite"
-          >Launching CapCut AI...</span>
-          <span class="agent-hub-bootstrap-metrics" aria-hidden="true">
-            <span data-agent-hub-bootstrap-value>6%</span>
-            <span>·</span>
-            <span data-agent-hub-bootstrap-duration>0.0s</span>
-          </span>
-        </div>
-        <div
-          class="agent-hub-bootstrap-track"
-          data-agent-hub-bootstrap-track
-          role="progressbar"
-          aria-label="Agent Hub loading progress"
-          aria-valuemin="0"
-          aria-valuemax="100"
-          aria-valuenow="6"
-          aria-valuetext="Loading Agent Hub, 6%, 0.0s"
-        >
-          <span
-            class="agent-hub-bootstrap-indicator"
-            data-agent-hub-bootstrap-indicator
-          ></span>
-        </div>
+<div class="progress-box">
+    <strong>Twój postęp: <span id="progressText">0/24</span></strong>
+    <div class="progress">
+        <div class="progress-bar" id="progressBar"></div>
     </div>
-    <script>
-      // Restore the Native phase's progress before the module graph starts
-      // loading, so the browser's first painted frame cannot jump back to 6%.
-      (() => {
-        const startedAtMs = Number(
-          new URLSearchParams(window.location.search).get(
-            "agentHubLoadStartedAtMs",
-          ),
+</div>
+
+<h2>🎁 Otwórz dzisiejsze okienko</h2>
+<p id="dateInfo"></p>
+
+<div class="calendar" id="calendar"></div>
+
+<div class="task" id="task">
+    <h2 id="taskTitle"></h2>
+    <p id="taskQuestion"></p>
+    <p id="taskHint"></p>
+    <input id="answer" placeholder="Wpisz odpowiedź">
+    <button class="check" onclick="checkAnswer()">Sprawdź odpowiedź</button>
+    <div class="feedback" id="feedback"></div>
+</div>
+
+<div class="exam">
+    <h2>🏆 Mini egzamin ósmoklasisty</h2>
+    <p id="examInfo">Ukończ 24 zadania, aby odblokować egzamin!</p>
+    <div id="examContent"></div>
+</div>
+
+</div>
+
+<script>
+const tasks = [
+["Mnożenie pisemne","Oblicz: 347 · 26","Wpisz wynik.",["9022"]],
+["Ułamki","Zamień na liczby dziesiętne: 1/2, 3/4, 1/5","Wpisz wyniki po średniku.",["0,5;0,75;0,2"]],
+["Procenty","Oblicz: 25% z 80, 50% z 46, 10% z 250","Wpisz trzy wyniki po średniku.",["20;23;25"]],
+["Dzielenie pisemne","Oblicz: 936 : 18","Wpisz wynik.",["52"]],
+["Ułamki","Oblicz: 2/5 + 1/5 oraz 7/8 - 3/8","Wpisz wyniki po średniku.",["3/5;4/8","3/5;1/2"]],
+["Mikołajkowe procenty","W klasie jest 24 uczniów. 25% nosi okulary. Ilu uczniów nosi okulary?","Wpisz liczbę.",["6"]],
+["Porównywanie","Wstaw znaki: 0,5 ... 50%; 0,25 ... 20%; 75% ... 0,7","Wpisz znaki po średniku.",["=;>;>"]],
+["Mnożenie","Oblicz: 17 · 8, 24 · 15, 125 · 4","Wpisz wyniki po średniku.",["136;360;500"]],
+["Liczby dziesiętne","Oblicz: 3,45 + 12,8 - 4,75","Wpisz wynik.",["11,5"]],
+["Procenty","Zamień na ułamki: 50%, 25%, 75%, 10%","Wpisz ułamki po średniku.",["1/2;1/4;3/4;1/10"]],
+["Mnożenie pisemne","Oblicz: 48,6 · 3,2","Wpisz wynik.",["155,52"]],
+["Bombki","W sklepie jest 200 bombek. 10% jest czerwonych. Ile jest czerwonych?","Wpisz wynik.",["20"]],
+["Dzielenie","Oblicz: 120 : 0,4","Wpisz wynik.",["300"]],
+["Procenty","Uzupełnij: 1/2 = %, 1/4 = %, 3/4 = %, 1/10 = %","Wpisz wyniki po średniku.",["50;25;75;10"]],
+["Ułamki","Oblicz: 2/3 + 1/6","Podaj wynik.",["5/6"]],
+["Procenty","Oblicz: 20% z 150 oraz 5% z 150","Wpisz wyniki po średniku.",["30;7,5"]],
+["Kolejność działań","Oblicz: 48 - 6 · 5 + 12 : 3","Wpisz wynik.",["22"]],
+["Dzielenie pisemne","Oblicz: 7254 : 27. Podaj iloraz i resztę.","Wpisz po średniku.",["268;18","268 r 18"]],
+["Klasa","W klasie jest 30 uczniów. 50% to dziewczynki. Ile jest dziewczynek i chłopców?","Wpisz wyniki po średniku.",["15;15"]],
+["Porządkowanie","Ułóż od najmniejszej: 0,5; 25%; 0,75; 1/4; 60%","Wpisz po średniku.",["1/4;25%;0,5;60%;0,75","25%;1/4;0,5;60%;0,75"]],
+["Działania","Oblicz: 345+678, 1000-467, 36·24","Wpisz po średniku.",["1023;533;864"]],
+["Choinka","Choinka ma 120 cm. Gwiazda to 10% jej wysokości. Ile cm ma gwiazda?","Wpisz wynik.",["12"]],
+["Równania","Rozwiąż: x+17=45 oraz 3x=36","Wpisz wartości x po średniku.",["28;12"]],
+["Wielki finał","80 cukierków: 25% truskawkowych, 50% czekoladowych, reszta miętowych. Ile jest każdego rodzaju i jaki procent stanowią miętowe?","Wpisz wyniki i procent po średniku.",["20;40;20;25%","20;40;20;25"]]
+];
+
+const exams = [
+["Oblicz 3/4 + 1/2. Wynik: A) 1/4 B) 1 C) 1 1/4 D) 2/6",["C","1 1/4"]],
+["Zeszyt kosztuje 8 zł. Kupiono 5 zeszytów za 50 zł. Ile reszty? ",["10","10 zł"]],
+["W bibliotece jest 240 książek. 25% to przygodowe. Ile ich jest?",["60"]],
+["Która liczba jest największa? A) 0,45 B) 40% C) 1/2 D) 0,48",["C","1/2","0,5"]],
+["Ogród ma 12 m długości i 5 m szerokości. Oblicz obwód i pole.",["34;60"]],
+["3 kg jabłek po 4 zł/kg i 2 kg gruszek po 6 zł/kg. Ile zapłacono?",["24","24 zł"]],
+["W klasie jest 28 uczniów. 3/7 to dziewczynki. Ilu jest chłopców?",["16"]],
+["Która odpowiedź jest najmniejsza? A) 20% z 100 B) 25% z 80 C) 50% z 30 D) 10% ze 100",["D","10"]]
+];
+
+let completed = JSON.parse(localStorage.getItem("adventDone") || "[]");
+let examDone = JSON.parse(localStorage.getItem("examDone") || "[]");
+let selected = null;
+let examIndex = 0;
+
+function today() {
+    const d = new Date();
+    if(d.getFullYear() !== 2026) return 0;
+    if(d.getMonth() !== 11) return d.getMonth() > 11 ? 24 : 0;
+    return d.getDate();
+}
+
+function canOpen(n) {
+    return n <= today() &&
+        (n === 1 || completed.includes(n-1));
+}
+
+function normalize(v) {
+    return v.toLowerCase().trim()
+        .replace(/\s/g,"")
+        .replace(/,/g,".")
+        .replace(/;/g,";");
+}
+
+function update() {
+    document.getElementById("progressText").textContent =
+        completed.length + "/24";
+
+    document.getElementById("progressBar").style.width =
+        (completed.length/24*100)+"%";
+
+    const d = new Date();
+    document.getElementById("dateInfo").textContent =
+        d.toLocaleDateString("pl-PL");
+
+    const calendar = document.getElementById("calendar");
+    calendar.innerHTML = "";
+
+    tasks.forEach((t,i) => {
+        const n = i+1;
+        const done = completed.includes(n);
+        const open = canOpen(n);
+
+        const b = document.createElement("button");
+        b.className = "day " +
+            (done ? "completed" : open ? "available" : "locked");
+
+        b.innerHTML = (done ? "⭐" : open ? "🎁" : "🔒") +
+            "<small>" + n + " grudnia</small>";
+
+        b.disabled = !done && !open;
+        b.onclick = () => openTask(i);
+        calendar.appendChild(b);
+    });
+
+    if(completed.length === 24) {
+        document.getElementById("examInfo").textContent =
+            "🎉 Brawo! Egzamin został odblokowany!";
+        showExam();
+    }
+}
+
+function openTask(i) {
+    const n = i+1;
+    if(!canOpen(n) && !completed.includes(n)) return;
+
+    selected = i;
+    const t = tasks[i];
+
+    document.getElementById("task").style.display = "block";
+    document.getElementById("taskTitle").textContent =
+        "🎄 Dzień " + n + " – " + t[0];
+    document.getElementById("taskQuestion").textContent = t[1];
+    document.getElementById("taskHint").textContent = t[2];
+    document.getElementById("answer").value = "";
+    document.getElementById("feedback").textContent =
+        completed.includes(n) ? "⭐ To zadanie zostało już zaliczone!" : "";
+
+    document.getElementById("answer").disabled = completed.includes(n);
+    document.querySelector(".check").disabled = completed.includes(n);
+
+    document.getElementById("task").scrollIntoView({
+        behavior:"smooth"
+    });
+}
+
+function checkAnswer() {
+    if(selected === null) return;
+
+    const n = selected+1;
+    if(completed.includes(n)) return;
+
+    const value = normalize(
+        document.getElementById("answer").value
+    );
+
+    const correct = tasks[selected][3].some(a =>
+        normalize(a) === value
+    );
+
+    if(correct) {
+        completed.push(n);
+        completed.sort((a,b)=>a-b);
+
+        localStorage.setItem(
+            "adventDone",JSON.stringify(completed)
         );
-        if (!Number.isFinite(startedAtMs) || startedAtMs <= 0) return;
-        const elapsedMs = Math.max(0, Date.now() - startedAtMs);
-        const elapsedRatio = elapsedMs / 9000;
-        const progress = Math.min(
-          96,
-          6 + 90 * (1 - Math.exp(-elapsedRatio)),
+
+        document.getElementById("feedback").textContent =
+            "🎉 Brawo! Poprawna odpowiedź! Następne okienko odblokowane zgodnie z kalendarzem.";
+
+        document.getElementById("answer").disabled = true;
+        document.querySelector(".check").disabled = true;
+
+        update();
+    } else {
+        document.getElementById("feedback").textContent =
+            "❄️ Niepoprawna odpowiedź. Spróbuj jeszcze raz!";
+    }
+}
+
+function showExam() {
+    const box = document.getElementById("examContent");
+    if(examDone.length === 8) {
+        box.innerHTML = "<h3>🏆 Gratulacje! Ukończono cały egzamin!</h3>";
+        return;
+    }
+
+    examIndex = examDone.length;
+    const t = exams[examIndex];
+
+    if(!t) return;
+
+    box.innerHTML = `
+        <h3>Zadanie ${examIndex+1} z 8</h3>
+        <p>${t[0]}</p>
+        <input id="examAnswer" placeholder="Wpisz odpowiedź">
+        <button class="check" onclick="checkExam()">Sprawdź</button>
+        <p id="examFeedback"></p>
+    `;
+}
+
+function checkExam() {
+    const value = normalize(
+        document.getElementById("examAnswer").value
+    );
+
+    const correct = exams[examIndex][1].some(a =>
+        normalize(a) === normalize(value)
+    );
+
+    if(correct) {
+        examDone.push(examIndex+1);
+        localStorage.setItem(
+            "examDone",JSON.stringify(examDone)
         );
-        const value = document.querySelector(
-          "[data-agent-hub-bootstrap-value]",
-        );
-        const duration = document.querySelector(
-          "[data-agent-hub-bootstrap-duration]",
-        );
-        const track = document.querySelector(
-          "[data-agent-hub-bootstrap-track]",
-        );
-        const indicator = document.querySelector(
-          "[data-agent-hub-bootstrap-indicator]",
-        );
-        const elapsed = `${(elapsedMs / 1000).toFixed(1)}s`;
-        if (value) value.textContent = `${progress.toFixed(1)}%`;
-        if (duration) duration.textContent = elapsed;
-        if (track) {
-          track.setAttribute("aria-valuenow", String(Math.round(progress)));
-          track.setAttribute(
-            "aria-valuetext",
-            `Loading Agent Hub, ${progress.toFixed(1)}%, ${elapsed}`,
-          );
-        }
-        if (indicator instanceof HTMLElement) {
-          indicator.style.width = `${progress}%`;
-        }
-      })();
-    </script>
-    <aside
-      class="agent-hub-performance-panel"
-      data-agent-hub-performance-panel
-      aria-label="Agent Hub startup performance"
-    >
-      <div class="agent-hub-performance-header">
-        <button
-          class="agent-hub-performance-summary"
-          type="button"
-          data-agent-hub-performance-toggle
-          aria-expanded="true"
-          aria-label="Collapse Agent Hub performance details"
-        >
-          <span>Agent Hub total load time</span>
-          <span class="agent-hub-performance-summary-value">
-            <span data-agent-hub-performance-total>Loading…</span>
-            <span
-              class="agent-hub-performance-toggle-icon"
-              data-agent-hub-performance-toggle-icon
-              aria-hidden="true"
-            >⌃</span>
-          </span>
-        </button>
-        <button
-          class="agent-hub-performance-close"
-          type="button"
-          data-agent-hub-performance-close
-          aria-label="Close Agent Hub performance panel"
-        >×</button>
-      </div>
-      <div class="agent-hub-performance-body">
-        <ul
-          class="agent-hub-performance-web-assets"
-          data-agent-hub-performance-web-assets
-          aria-label="Gecko package download and load information"
-        ></ul>
-        <ol
-          class="agent-hub-performance-steps"
-          data-agent-hub-performance-steps
-        ></ol>
-      </div>
-    </aside>
-    <div id="root"></div>
-  </body>
+        document.getElementById("examFeedback").textContent =
+            "🎉 Poprawnie!";
+
+        setTimeout(showExam,1000);
+    } else {
+        document.getElementById("examFeedback").textContent =
+            "Spróbuj ponownie!";
+    }
+}
+
+update();
+</script>
+</body>
 </html>
